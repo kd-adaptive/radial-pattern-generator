@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Radial Pattern Generator</title>
+<style>
+  :root{
+    --bg:#111319; --panel:#181b22; --panel2:#1f232c; --panel3:#262b36; --border:#2a2f3a;
+    --text:#e7e9ee; --sub:#9aa2b1; --accent:#3ddc97; --accent2:#e2622c; --danger:#ff8a8a;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--text); height:100vh; overflow:hidden;
+  }
+  .app{ display:flex; height:100vh; }
+  .stage{
+    flex:1; display:flex; align-items:center; justify-content:center;
+    padding:32px; background: radial-gradient(circle at 30% 20%, #171a21 0%, #0e0f13 70%);
+    position:relative;
+  }
+  .canvas-wrap{
+    width:100%; max-width:1100px; aspect-ratio:16/9;
+    box-shadow:0 20px 60px rgba(0,0,0,.55), 0 0 0 1px var(--border);
+    border-radius:10px; overflow:hidden; background:#000;
+  }
+  #preview{ width:100%; height:100%; display:block; }
+  .stage-actions{
+    position:absolute; bottom:28px; left:50%; transform:translateX(-50%);
+    display:flex; gap:10px; background:var(--panel); border:1px solid var(--border);
+    padding:10px; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.4);
+  }
+  .panel{
+    width:380px; min-width:380px; background:var(--panel); border-left:1px solid var(--border);
+    overflow-y:auto; padding:18px 16px 40px;
+  }
+  .panel::-webkit-scrollbar{ width:8px; }
+  .panel::-webkit-scrollbar-thumb{ background:#2a2f3a; border-radius:4px; }
+  h1{ font-size:15px; font-weight:600; margin:0 0 4px; letter-spacing:.2px; }
+  .tagline{ color:var(--sub); font-size:12px; margin:0 0 18px; }
+  fieldset{
+    border:1px solid var(--border); border-radius:10px; margin:0 0 14px; padding:12px 12px 12px;
+  }
+  legend{
+    display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:600;
+    text-transform:uppercase; letter-spacing:.6px; color:var(--sub); padding:0 4px;
+  }
+  .ctrl{ margin:10px 0; }
+  .ctrl label{
+    display:flex; justify-content:space-between; font-size:12px; color:var(--sub); margin-bottom:5px; gap:8px;
+  }
+  .ctrl label span.v{ color:var(--text); font-weight:600; flex-shrink:0; }
+  input[type="range"]{
+    width:100%; -webkit-appearance:none; height:4px; border-radius:2px;
+    background:#2a2f3a; outline:none;
+  }
+  input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:14px; height:14px; border-radius:50%;
+    background:var(--accent); cursor:pointer; border:2px solid #0e0f13;
+  }
+  select{
+    width:100%; background:var(--panel); color:var(--text); border:1px solid var(--border);
+    border-radius:6px; padding:6px 8px; font-size:12.5px;
+  }
+  .row{ display:flex; gap:10px; }
+  .row > .ctrl{ flex:1; min-width:0; }
+  .colors{ display:flex; gap:8px; margin:8px 0 4px; }
+  .colors .c{ flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .colors label{ font-size:10px; color:var(--sub); }
+  input[type="color"]{
+    width:100%; height:28px; border:1px solid var(--border); border-radius:6px; background:none; padding:0;
+    cursor:pointer;
+  }
+  .checkline{ display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--text); font-weight:600; cursor:pointer; }
+  input[type="checkbox"]{ width:15px; height:15px; accent-color:var(--accent); cursor:pointer; flex-shrink:0; }
+  button{
+    font-family:inherit; font-size:12.5px; font-weight:600; color:var(--text);
+    background:var(--panel2); border:1px solid var(--border); border-radius:8px;
+    padding:9px 10px; cursor:pointer; transition:background .12s, transform .05s;
+  }
+  button:hover{ background:var(--panel3); }
+  button:active{ transform:scale(.97); }
+  button.primary{ background:var(--accent); color:#062017; border-color:var(--accent); }
+  button.primary:hover{ background:#4ee5a5; }
+  button.accent2{ background:var(--accent2); color:#1c0a02; border-color:var(--accent2); }
+  button.danger{ background:#3a1f22; border-color:#5a2a2f; color:var(--danger); }
+  button.danger:hover{ background:#4a2428; }
+  button.full{ width:100%; margin-top:8px; }
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; }
+  hr.sep{ border:none; border-top:1px solid var(--border); margin:16px 0; }
+  .mini{ color:var(--sub); font-size:11px; margin:4px 0 10px; }
+  select#export-scale{ width:auto; display:inline-block; }
+
+  .layer-card{
+    background:var(--panel2); border:1px solid var(--border); border-radius:10px;
+    padding:12px; margin-bottom:12px; transition:opacity .15s;
+  }
+  .layer-card.off{ opacity:.4; }
+  .layer-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; gap:8px; }
+  .layer-actions{ display:flex; gap:5px; flex-shrink:0; }
+  .layer-actions button{ padding:5px 8px; font-size:13px; line-height:1; min-width:28px; }
+  .layers-empty{ color:var(--sub); font-size:12px; text-align:center; padding:10px 0; }
+
+  .swatch-row{ display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+  .swatch{ position:relative; width:34px; height:34px; flex-shrink:0; }
+  .swatch input[type="color"]{ width:34px; height:34px; padding:0; border-radius:8px; }
+  .swatch .swatch-remove{
+    position:absolute; top:-6px; right:-6px; width:16px; height:16px; min-width:0; padding:0;
+    border-radius:50%; font-size:9px; line-height:1; display:flex; align-items:center; justify-content:center;
+  }
+  .swatch-add{
+    width:34px; height:34px; min-width:0; padding:0; font-size:16px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center; border-style:dashed; color:var(--sub);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="stage">
+    <div class="canvas-wrap">
+      <canvas id="preview" width="1920" height="1080"></canvas>
+    </div>
+    <div class="stage-actions">
+      <button id="btn-recenter" title="Recenter elements (also resets ring/circle X/Y position)">Recenter</button>
+      <button id="btn-randomize-colors" title="Randomize colors in every section">🎨 Randomize Colors</button>
+      <button id="btn-randomize" class="primary" title="Randomize everything">Randomize All</button>
+      <button id="btn-reset" title="Reset to default">Reset</button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel">
+    <h1>Radial Pattern Generator</h1>
+    <p class="tagline">Abstract data-viz compositions. Export as PNG or editable SVG.</p>
+
+    <div class="grid2">
+      <button id="btn-preset-sunburst">Preset: Sunburst</button>
+      <button id="btn-preset-dashes">Preset: Radial Dashes</button>
+    </div>
+
+    <fieldset>
+      <legend>Background</legend>
+      <div class="ctrl">
+        <label>Mode</label>
+        <select id="bg-mode">
+          <option value="solid">Solid</option>
+          <option value="linear">Linear Gradient</option>
+          <option value="radial">Radial Gradient</option>
+        </select>
+      </div>
+      <div class="colors">
+        <div class="c"><label>Color 1</label><input type="color" id="bg-color1"></div>
+        <div class="c"><label>Color 2</label><input type="color" id="bg-color2"></div>
+      </div>
+      <div class="ctrl">
+        <label>Gradient Angle <span class="v" id="bg-angle-val">45</span></label>
+        <input type="range" id="bg-angle" min="0" max="360" value="45">
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Composition Position</legend>
+      <div class="ctrl">
+        <label>X Offset (can push off canvas) <span class="v" id="pos-x-val">0</span></label>
+        <input type="range" id="pos-x" min="-2000" max="2000" value="0">
+      </div>
+      <div class="ctrl">
+        <label>Y Offset (can push off canvas) <span class="v" id="pos-y-val">0</span></label>
+        <input type="range" id="pos-y" min="-2000" max="2000" value="0">
+      </div>
+      <button id="btn-reset-position" class="full">Reset Position</button>
+      <p class="mini">Resets the global offset above and every individual Line Field / Radial Bars / Concentric Circles layer's own X/Y position back to 0.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Line Fields</legend>
+      <div class="grid2">
+        <button id="btn-add-line">+ Add Line Field</button>
+        <button id="btn-randomize-lines">🎲 Randomize All Lines</button>
+      </div>
+      <div id="line-layers"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Radial Bars</legend>
+      <div class="grid2">
+        <button id="btn-add-bar">+ Add Radial Bars</button>
+        <button id="btn-randomize-bars">🎲 Randomize All Bars</button>
+      </div>
+      <div id="bar-layers"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Concentric Circles</legend>
+      <div class="grid2">
+        <button id="btn-add-circle">+ Add Circle Ring</button>
+        <button id="btn-randomize-circles">🎲 Randomize All Circles</button>
+      </div>
+      <div id="circle-layers"></div>
+    </fieldset>
+
+    <hr class="sep">
+
+    <div class="ctrl">
+      <label>Export Resolution</label>
+      <select id="export-scale">
+        <option value="1">1920 x 1080 (1x)</option>
+        <option value="2" selected>3840 x 2160 (2x)</option>
+        <option value="3">5760 x 3240 (3x)</option>
+      </select>
+    </div>
+    <div class="grid2">
+      <button id="btn-export-png" class="primary">Export PNG</button>
+      <button id="btn-export-svg" class="accent2">Export SVG</button>
+    </div>
+    <p class="mini">SVG export is fully editable (real shapes, not an embedded image).</p>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- RNG ----------
+  function mulberry32(seed){
+    let a = seed >>> 0;
+    return function(){
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function uid(){ return "id"+Math.random().toString(36).slice(2,10); }
+
+  // ---------- color helpers ----------
+  function hex2rgb(hex){
+    hex = (hex||"#000000").replace("#","");
+    if(hex.length===3) hex = hex.split("").map(c=>c+c).join("");
+    const num = parseInt(hex,16) || 0;
+    return [ (num>>16)&255, (num>>8)&255, num&255 ];
+  }
+  function rgb2hex(r,g,b){
+    return "#"+[r,g,b].map(v=>{
+      v = Math.max(0,Math.min(255,Math.round(v)));
+      return v.toString(16).padStart(2,"0");
+    }).join("");
+  }
+  function lerpHex(a,b,t){
+    const A=hex2rgb(a), B=hex2rgb(b);
+    return rgb2hex(A[0]+(B[0]-A[0])*t, A[1]+(B[1]-A[1])*t, A[2]+(B[2]-A[2])*t);
+  }
+  function cycleColor(stops,t){
+    const n = stops.length;
+    if(n===1) return stops[0];
+    t = ((t % 1) + 1) % 1;
+    const pos = t*n;
+    const idx = Math.floor(pos) % n;
+    const frac = pos - Math.floor(pos);
+    const c0 = stops[idx], c1 = stops[(idx+1)%n];
+    return lerpHex(c0,c1,frac);
+  }
+
+  // ---------- layer factories ----------
+  function makeLineLayer(overrides){
+    return Object.assign({
+      id: uid(), enabled:true,
+      count:72, thickness:2.5, length:78, start:10,
+      posX:0, posY:0,
+      disruption:25, angleJitter:8,
+      segments:1, segmentGap:20,
+      rotation:0, hueShift:0, opacity:100,
+      colorMode:"random", color1:"#1fae98", color2:"#f4e04d", color3:"#e2622c",
+      segmentColors:["#1fae98","#f4e04d","#e2622c"],
+      cap:"round", seed: Math.floor(Math.random()*1e9)
+    }, overrides||{});
+  }
+  function makeBarLayer(overrides){
+    return Object.assign({
+      id: uid(), enabled:true,
+      rings:14, perRing:24, thickness:14, ringGap:6,
+      gap:35, start:5, twist:4,
+      posX:0, posY:0,
+      disruption:15, intensity:70,
+      rotation:0, hueShift:0, opacity:100,
+      colorMode:"solid", color1:"#1a1a1a", color2:"#1a1a1a", color3:"#1a1a1a",
+      segmentColors:["#e2622c","#f4e04d","#1fae98","#2b2d42"],
+      seed: Math.floor(Math.random()*1e9)
+    }, overrides||{});
+  }
+  function makeCircleLayer(overrides){
+    return Object.assign({
+      id: uid(), enabled:true,
+      count:10, spacing:24, thickness:2, start:6,
+      posX:0, posY:0, disruption:0,
+      hueShift:0, opacity:100,
+      colorMode:"solid", color1:"#1a1a1a", color2:"#1a1a1a", color3:"#1a1a1a",
+      segmentColors:["#1fae98","#f4e04d","#e2622c"],
+      seed: Math.floor(Math.random()*1e9)
+    }, overrides||{});
+  }
+
+  // ---------- state ----------
+  const state = {
+    offsetX:0, offsetY:0,
+    bg:{ mode:"solid", color1:"#0c2f22", color2:"#04140f", angle:45 },
+    lineLayers:[ makeLineLayer({ segments:3, segmentGap:18, seed:111 }) ],
+    barLayers:[ makeBarLayer({ enabled:false, seed:222 }) ],
+    circleLayers:[]
+  };
+  const DEFAULTS = JSON.parse(JSON.stringify(state));
+
+  // ---------- geometry primitives ----------
+  function buildPrimitives(W,H){
+    const cx = W/2 + state.offsetX;
+    const cy = H/2 + state.offsetY;
+    const maxR = Math.min(W,H)/2 * 0.92;
+    const lines = [];
+    const bars = [];
+    const circles = [];
+
+    state.lineLayers.forEach(L=>{
+      if(!L.enabled) return;
+      const layerCx = cx + (L.posX||0);
+      const layerCy = cy + (L.posY||0);
+      const n = Math.max(1, Math.round(L.count));
+      const rngA = mulberry32(L.seed);
+      const rngB = mulberry32(L.seed+1);
+      const rngC = mulberry32(L.seed+2);
+      const rngD = mulberry32(L.seed+3);
+      const slot = (Math.PI*2)/n;
+      const jitterAmt = (L.angleJitter/100)*slot*0.9;
+      const segments = Math.max(1, Math.min(8, Math.round(L.segments||1)));
+      const gapFrac = Math.max(0, Math.min(0.85, (L.segmentGap||0)/100));
+      const segColors = (L.segmentColors && L.segmentColors.length) ? L.segmentColors : [L.color1];
+
+      for(let i=0;i<n;i++){
+        const aVar = rngA()*2-1, lVar = rngB()*2-1, cVar = rngC();
+        const baseAngle = i*slot + (L.rotation*Math.PI/180);
+        const angle = baseAngle + aVar*jitterAmt;
+        const start = maxR*(L.start/100);
+        let len = maxR*(L.length/100) * (1 + lVar*(L.disruption/100)*0.85);
+        len = Math.max(4, len);
+        const cosA = Math.cos(angle), sinA = Math.sin(angle);
+        const normAngle = ((angle % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+        const baseT = (normAngle + L.hueShift*Math.PI/180)/(Math.PI*2);
+
+        if(segments<=1 || gapFrac<=0){
+          let color;
+          if(L.colorMode==="manual") color = segColors[0];
+          else {
+            let t;
+            if(L.colorMode==="sweep") t = baseT;
+            else if(L.colorMode==="random") t = cVar;
+            else t = 0;
+            color = L.colorMode==="solid" ? L.color1 : cycleColor([L.color1,L.color2,L.color3], t);
+          }
+          const x1 = layerCx+cosA*start, y1 = layerCy+sinA*start;
+          const x2 = layerCx+cosA*(start+len), y2 = layerCy+sinA*(start+len);
+          lines.push({x1,y1,x2,y2,width:L.thickness,color,opacity:L.opacity/100,cap:L.cap});
+        } else {
+          const totalGaps = segments-1;
+          const gapLenEach = totalGaps>0 ? (len*gapFrac)/segments : 0;
+          const segLen = Math.max(1, (len - gapLenEach*totalGaps)/segments);
+          let cursor = start;
+          for(let s=0;s<segments;s++){
+            const segStart = cursor;
+            const segEnd = segStart+segLen;
+            let color;
+            if(L.colorMode==="manual") color = segColors[s % segColors.length];
+            else {
+              let t;
+              if(L.colorMode==="sweep") t = baseT + (s/segments)*0.35;
+              else if(L.colorMode==="random") t = rngD();
+              else t = 0;
+              color = L.colorMode==="solid" ? L.color1 : cycleColor([L.color1,L.color2,L.color3], t);
+            }
+            const x1 = layerCx+cosA*segStart, y1 = layerCy+sinA*segStart;
+            const x2 = layerCx+cosA*segEnd, y2 = layerCy+sinA*segEnd;
+            lines.push({x1,y1,x2,y2,width:L.thickness,color,opacity:L.opacity/100,cap:L.cap});
+            cursor = segEnd+gapLenEach;
+          }
+        }
+      }
+    });
+
+    state.barLayers.forEach(B=>{
+      if(!B.enabled) return;
+      const layerCx = cx + (B.posX||0);
+      const layerCy = cy + (B.posY||0);
+      const rings = Math.max(1, Math.round(B.rings));
+      const perRing = Math.max(1, Math.round(B.perRing));
+      const rngP = mulberry32(B.seed);
+      const rngL2 = mulberry32(B.seed+1);
+      const rngC2 = mulberry32(B.seed+2);
+      const slot = (Math.PI*2)/perRing;
+      const gapFrac = Math.min(0.92, (B.gap/100)*0.92);
+      const barWidth = slot*(1-gapFrac);
+      const segColors = (B.segmentColors && B.segmentColors.length) ? B.segmentColors : [B.color1];
+      for(let r=0;r<rings;r++){
+        const r0base = maxR*(B.start/100) + r*(B.thickness+B.ringGap);
+        const twist = (B.twist*Math.PI/180)*r;
+        for(let j=0;j<perRing;j++){
+          const presence = rngP();
+          const lVar = rngL2()*2-1;
+          const cVar = rngC2();
+          if(presence > B.intensity/100) continue;
+          const a0 = j*slot + twist + (B.rotation*Math.PI/180);
+          const a1 = a0 + barWidth;
+          const r0 = r0base;
+          const r1 = r0base + B.thickness*(1 + lVar*(B.disruption/100)*0.7);
+          if(r1<=r0+0.5) continue;
+          const mid = (a0+a1)/2;
+          let color;
+          if(B.colorMode==="manual"){
+            color = segColors[j % segColors.length];
+          } else {
+            let t;
+            if(B.colorMode==="sweep") t = (mid + B.hueShift*Math.PI/180)/(Math.PI*2);
+            else if(B.colorMode==="random") t = cVar;
+            else t = 0;
+            color = B.colorMode==="solid" ? B.color1 : cycleColor([B.color1,B.color2,B.color3], t);
+          }
+          bars.push({cx:layerCx,cy:layerCy,r0,r1,a0,a1,color,opacity:B.opacity/100});
+        }
+      }
+    });
+
+    state.circleLayers.forEach(C=>{
+      if(!C.enabled) return;
+      const layerCx = cx + (C.posX||0);
+      const layerCy = cy + (C.posY||0);
+      const count = Math.max(1, Math.round(C.count));
+      const rngR = mulberry32(C.seed);
+      const rngC2 = mulberry32(C.seed+1);
+      const segColors = (C.segmentColors && C.segmentColors.length) ? C.segmentColors : [C.color1];
+      for(let i=0;i<count;i++){
+        const rVar = rngR()*2-1;
+        const cVar = rngC2();
+        let radius = maxR*(C.start/100) + i*C.spacing;
+        radius = radius * (1 + rVar*(C.disruption/100)*0.3);
+        if(radius <= 0.5) continue;
+        let color;
+        if(C.colorMode==="manual") color = segColors[i % segColors.length];
+        else {
+          let t;
+          if(C.colorMode==="sweep") t = (i/count) + C.hueShift/360;
+          else if(C.colorMode==="random") t = cVar;
+          else t = 0;
+          color = C.colorMode==="solid" ? C.color1 : cycleColor([C.color1,C.color2,C.color3], t);
+        }
+        circles.push({cx:layerCx,cy:layerCy,r:radius,width:C.thickness,color,opacity:C.opacity/100});
+      }
+    });
+
+    return {lines,bars,circles,cx,cy,maxR};
+  }
+
+  function drawBackground(ctx,W,H){
+    const bg = state.bg;
+    if(bg.mode==="solid"){
+      ctx.fillStyle = bg.color1;
+      ctx.fillRect(0,0,W,H);
+      return;
+    }
+    if(bg.mode==="linear"){
+      const rad = bg.angle*Math.PI/180;
+      const x1 = W/2 - Math.cos(rad)*W, y1 = H/2 - Math.sin(rad)*H;
+      const x2 = W/2 + Math.cos(rad)*W, y2 = H/2 + Math.sin(rad)*H;
+      const g = ctx.createLinearGradient(x1,y1,x2,y2);
+      g.addColorStop(0, bg.color1); g.addColorStop(1, bg.color2);
+      ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+      return;
+    }
+    const g = ctx.createRadialGradient(W/2,H/2,0,W/2,H/2, Math.max(W,H)/1.2);
+    g.addColorStop(0, bg.color1); g.addColorStop(1, bg.color2);
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  }
+
+  function renderCanvas(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    drawBackground(ctx,W,H);
+    const {lines,bars,circles} = buildPrimitives(W,H);
+    circles.forEach(c=>{
+      ctx.save();
+      ctx.globalAlpha = c.opacity;
+      ctx.strokeStyle = c.color;
+      ctx.lineWidth = c.width;
+      ctx.beginPath();
+      ctx.arc(c.cx,c.cy,c.r,0,Math.PI*2);
+      ctx.stroke();
+      ctx.restore();
+    });
+    bars.forEach(b=>{
+      ctx.save();
+      ctx.globalAlpha = b.opacity;
+      ctx.fillStyle = b.color;
+      ctx.beginPath();
+      ctx.arc(b.cx,b.cy,b.r1,b.a0,b.a1,false);
+      ctx.arc(b.cx,b.cy,b.r0,b.a1,b.a0,true);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+    lines.forEach(l=>{
+      ctx.save();
+      ctx.globalAlpha = l.opacity;
+      ctx.strokeStyle = l.color;
+      ctx.lineWidth = l.width;
+      ctx.lineCap = l.cap;
+      ctx.beginPath();
+      ctx.moveTo(l.x1,l.y1);
+      ctx.lineTo(l.x2,l.y2);
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  function polar(cx,cy,r,a){ return {x:cx+Math.cos(a)*r, y:cy+Math.sin(a)*r}; }
+  function sectorPath(cx,cy,r0,r1,a0,a1){
+    const p0 = polar(cx,cy,r1,a0), p1 = polar(cx,cy,r1,a1);
+    const p2 = polar(cx,cy,r0,a1), p3 = polar(cx,cy,r0,a0);
+    const largeArc = (a1-a0) > Math.PI ? 1 : 0;
+    return `M ${p0.x.toFixed(2)} ${p0.y.toFixed(2)} A ${r1.toFixed(2)} ${r1.toFixed(2)} 0 ${largeArc} 1 ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} L ${p2.x.toFixed(2)} ${p2.y.toFixed(2)} A ${r0.toFixed(2)} ${r0.toFixed(2)} 0 ${largeArc} 0 ${p3.x.toFixed(2)} ${p3.y.toFixed(2)} Z`;
+  }
+
+  function buildSVG(W,H){
+    const {lines,bars,circles} = buildPrimitives(W,H);
+    const bg = state.bg;
+    let defs = "", bgFill;
+    if(bg.mode==="solid"){
+      bgFill = bg.color1;
+    } else if(bg.mode==="linear"){
+      const rad = bg.angle*Math.PI/180;
+      const x1 = 50 - Math.cos(rad)*50, y1 = 50 - Math.sin(rad)*50;
+      const x2 = 50 + Math.cos(rad)*50, y2 = 50 + Math.sin(rad)*50;
+      defs += `<linearGradient id="bgGrad" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%"><stop offset="0" stop-color="${bg.color1}"/><stop offset="1" stop-color="${bg.color2}"/></linearGradient>`;
+      bgFill = "url(#bgGrad)";
+    } else {
+      defs += `<radialGradient id="bgGrad" cx="50%" cy="50%" r="75%"><stop offset="0" stop-color="${bg.color1}"/><stop offset="1" stop-color="${bg.color2}"/></radialGradient>`;
+      bgFill = "url(#bgGrad)";
+    }
+    let body = `<rect x="0" y="0" width="${W}" height="${H}" fill="${bgFill}"/>`;
+    body += `<g id="circles">`;
+    circles.forEach(c=>{
+      body += `<circle cx="${c.cx.toFixed(2)}" cy="${c.cy.toFixed(2)}" r="${c.r.toFixed(2)}" fill="none" stroke="${c.color}" stroke-width="${c.width}" opacity="${c.opacity.toFixed(3)}"/>`;
+    });
+    body += `</g><g id="bars">`;
+    bars.forEach(b=>{
+      const d = sectorPath(b.cx,b.cy,b.r0,b.r1,b.a0,b.a1);
+      body += `<path d="${d}" fill="${b.color}" opacity="${b.opacity.toFixed(3)}"/>`;
+    });
+    body += `</g><g id="lines">`;
+    lines.forEach(l=>{
+      body += `<line x1="${l.x1.toFixed(2)}" y1="${l.y1.toFixed(2)}" x2="${l.x2.toFixed(2)}" y2="${l.y2.toFixed(2)}" stroke="${l.color}" stroke-width="${l.width}" stroke-linecap="${l.cap}" opacity="${l.opacity.toFixed(3)}"/>`;
+    });
+    body += `</g>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${defs}</defs>${body}</svg>`;
+  }
+
+  // ---------- render entry ----------
+  const previewCanvas = document.getElementById("preview");
+  const previewCtx = previewCanvas.getContext("2d");
+  function render(){
+    renderCanvas(previewCtx, 1920, 1080);
+  }
+
+  // ---------- field defs for dynamic layer cards ----------
+  const LINE_FIELDS = [
+    {key:"count", label:"Count", min:4, max:300, step:1},
+    {key:"thickness", label:"Thickness", min:0.5, max:14, step:0.5},
+    {key:"length", label:"Length (size)", min:5, max:100, step:1},
+    {key:"start", label:"Start Position", min:0, max:70, step:1},
+    {key:"posX", label:"X Position (can push off canvas)", min:-2000, max:2000, step:10},
+    {key:"posY", label:"Y Position (can push off canvas)", min:-2000, max:2000, step:10},
+    {key:"disruption", label:"Disruption", min:0, max:100, step:1},
+    {key:"angleJitter", label:"Angle Jitter", min:0, max:100, step:1},
+    {key:"segments", label:"Segments (dashes)", min:1, max:8, step:1},
+    {key:"segmentGap", label:"Space Between Segments", min:0, max:90, step:1},
+    {key:"rotation", label:"Rotation", min:0, max:360, step:1},
+    {key:"hueShift", label:"Hue Rotate", min:0, max:360, step:1},
+    {key:"opacity", label:"Opacity", min:5, max:100, step:1}
+  ];
+  const BAR_FIELDS = [
+    {key:"rings", label:"Rings", min:1, max:40, step:1},
+    {key:"perRing", label:"Bars per Ring", min:3, max:140, step:1},
+    {key:"thickness", label:"Bar Thickness (height)", min:2, max:70, step:1},
+    {key:"ringGap", label:"Space Between Rings", min:0, max:40, step:1},
+    {key:"gap", label:"Space Between Bars", min:0, max:95, step:1},
+    {key:"start", label:"Start Position", min:0, max:60, step:1},
+    {key:"posX", label:"X Position (can push off canvas)", min:-2000, max:2000, step:10},
+    {key:"posY", label:"Y Position (can push off canvas)", min:-2000, max:2000, step:10},
+    {key:"twist", label:"Twist", min:-45, max:45, step:1},
+    {key:"disruption", label:"Disruption", min:0, max:100, step:1},
+    {key:"intensity", label:"Intensity", min:0, max:100, step:1},
+    {key:"rotation", label:"Rotation", min:0, max:360, step:1},
+    {key:"hueShift", label:"Hue Rotate", min:0, max:360, step:1},
+    {key:"opacity", label:"Opacity", min:5, max:100, step:1}
+  ];
+  const CIRCLE_FIELDS = [
+    {key:"count", label:"Number of Circles", min:1, max:60, step:1},
+    {key:"spacing", label:"Space Between Rings", min:2, max:120, step:1},
+    {key:"thickness", label:"Line Thickness", min:0.5, max:30, step:0.5},
+    {key:"start", label:"Start Position", min:0, max:70, step:1},
+    {key:"posX", label:"X Position (can push off canvas)", min:-2000, max:2000, step:10},
+    {key:"posY", label:"Y Position (can push off canvas)", min:-2000, max:2000, step:10},
+    {key:"disruption", label:"Disruption", min:0, max:100, step:1},
+    {key:"hueShift", label:"Hue Rotate", min:0, max:360, step:1},
+    {key:"opacity", label:"Opacity", min:5, max:100, step:1}
+  ];
+
+  function chunk(arr,size){
+    const out=[];
+    for(let i=0;i<arr.length;i+=size) out.push(arr.slice(i,i+size));
+    return out;
+  }
+  function esc(s){ return String(s).replace(/"/g,"&quot;"); }
+
+  function rangeHtml(type,id,f,value){
+    return `<div class="ctrl">
+      <label>${f.label} <span class="v">${value}</span></label>
+      <input type="range" data-layer-type="${type}" data-layer-id="${id}" data-field="${f.key}" min="${f.min}" max="${f.max}" step="${f.step||1}" value="${value}">
+    </div>`;
+  }
+
+  function segmentColorsHtml(type, layer){
+    const colors = layer.segmentColors && layer.segmentColors.length ? layer.segmentColors : ["#1a1a1a"];
+    const swatches = colors.map((c,i)=>`
+      <div class="swatch">
+        <input type="color" data-layer-type="${type}" data-layer-id="${layer.id}" data-field="segmentColor" data-index="${i}" value="${esc(c)}">
+        ${colors.length>1 ? `<button type="button" class="danger swatch-remove" data-action="remove-segment-color" data-layer-type="${type}" data-layer-id="${layer.id}" data-index="${i}" title="Remove color">✕</button>` : ""}
+      </div>`).join("");
+    return `<div class="ctrl">
+      <label>Per-Segment Colors <span class="v">(active when Color Mode = "Per Segment")</span></label>
+      <div class="swatch-row">
+        ${swatches}
+        <button type="button" class="swatch-add" data-action="add-segment-color" data-layer-type="${type}" data-layer-id="${layer.id}" title="Add a color">+</button>
+      </div>
+    </div>`;
+  }
+
+  function renderLineLayerCard(layer, index){
+    const rows = chunk(LINE_FIELDS,2).map(pair=>
+      `<div class="row">${pair.map(f=>rangeHtml("line",layer.id,f,layer[f.key])).join("")}</div>`
+    ).join("");
+    return `<div class="layer-card ${layer.enabled?"":"off"}" data-layer-type="line" data-layer-id="${layer.id}">
+      <div class="layer-head">
+        <label class="checkline"><input type="checkbox" data-layer-type="line" data-layer-id="${layer.id}" data-field="enabled" ${layer.enabled?"checked":""}> Line Field ${index+1}</label>
+        <div class="layer-actions">
+          <button type="button" data-action="randomize-layer" data-layer-type="line" data-layer-id="${layer.id}" title="Randomize this layer">🎲</button>
+          <button type="button" data-action="randomize-layer-colors" data-layer-type="line" data-layer-id="${layer.id}" title="Randomize colors only">🎨</button>
+          <button type="button" data-action="duplicate-layer" data-layer-type="line" data-layer-id="${layer.id}" title="Duplicate this layer">⧉</button>
+          <button type="button" data-action="reshuffle-layer" data-layer-type="line" data-layer-id="${layer.id}" title="Disrupt / reshuffle">🌀</button>
+          <button type="button" class="danger" data-action="remove-layer" data-layer-type="line" data-layer-id="${layer.id}" title="Remove layer">✕</button>
+        </div>
+      </div>
+      ${rows}
+      <div class="ctrl">
+        <label>Color Mode</label>
+        <select data-layer-type="line" data-layer-id="${layer.id}" data-field="colorMode">
+          <option value="solid" ${layer.colorMode==="solid"?"selected":""}>Solid</option>
+          <option value="sweep" ${layer.colorMode==="sweep"?"selected":""}>Sweep (angular gradient)</option>
+          <option value="random" ${layer.colorMode==="random"?"selected":""}>Random Mix</option>
+          <option value="manual" ${layer.colorMode==="manual"?"selected":""}>Per Segment (custom colors)</option>
+        </select>
+      </div>
+      <div class="colors">
+        <div class="c"><label>Color 1</label><input type="color" data-layer-type="line" data-layer-id="${layer.id}" data-field="color1" value="${esc(layer.color1)}"></div>
+        <div class="c"><label>Color 2</label><input type="color" data-layer-type="line" data-layer-id="${layer.id}" data-field="color2" value="${esc(layer.color2)}"></div>
+        <div class="c"><label>Color 3</label><input type="color" data-layer-type="line" data-layer-id="${layer.id}" data-field="color3" value="${esc(layer.color3)}"></div>
+      </div>
+      ${segmentColorsHtml("line", layer)}
+      <p class="mini">With Segments &gt; 1, "Per Segment" lets you set an exact color for each dash in every line (1st dash = color A, 2nd = color B, etc).</p>
+      <div class="ctrl">
+        <label>Line Cap</label>
+        <select data-layer-type="line" data-layer-id="${layer.id}" data-field="cap">
+          <option value="round" ${layer.cap==="round"?"selected":""}>Round</option>
+          <option value="butt" ${layer.cap==="butt"?"selected":""}>Flat</option>
+        </select>
+      </div>
+    </div>`;
+  }
+
+  function renderBarLayerCard(layer, index){
+    const rows = chunk(BAR_FIELDS,2).map(pair=>
+      `<div class="row">${pair.map(f=>rangeHtml("bar",layer.id,f,layer[f.key])).join("")}</div>`
+    ).join("");
+    return `<div class="layer-card ${layer.enabled?"":"off"}" data-layer-type="bar" data-layer-id="${layer.id}">
+      <div class="layer-head">
+        <label class="checkline"><input type="checkbox" data-layer-type="bar" data-layer-id="${layer.id}" data-field="enabled" ${layer.enabled?"checked":""}> Radial Bars ${index+1}</label>
+        <div class="layer-actions">
+          <button type="button" data-action="randomize-layer" data-layer-type="bar" data-layer-id="${layer.id}" title="Randomize this layer">🎲</button>
+          <button type="button" data-action="randomize-layer-colors" data-layer-type="bar" data-layer-id="${layer.id}" title="Randomize colors only">🎨</button>
+          <button type="button" data-action="duplicate-layer" data-layer-type="bar" data-layer-id="${layer.id}" title="Duplicate this layer">⧉</button>
+          <button type="button" data-action="reshuffle-layer" data-layer-type="bar" data-layer-id="${layer.id}" title="Disrupt / reshuffle">🌀</button>
+          <button type="button" class="danger" data-action="remove-layer" data-layer-type="bar" data-layer-id="${layer.id}" title="Remove layer">✕</button>
+        </div>
+      </div>
+      ${rows}
+      <div class="ctrl">
+        <label>Color Mode</label>
+        <select data-layer-type="bar" data-layer-id="${layer.id}" data-field="colorMode">
+          <option value="solid" ${layer.colorMode==="solid"?"selected":""}>Solid</option>
+          <option value="sweep" ${layer.colorMode==="sweep"?"selected":""}>Sweep (angular gradient)</option>
+          <option value="random" ${layer.colorMode==="random"?"selected":""}>Random Mix</option>
+          <option value="manual" ${layer.colorMode==="manual"?"selected":""}>Per Segment (custom colors)</option>
+        </select>
+      </div>
+      <div class="colors">
+        <div class="c"><label>Color 1</label><input type="color" data-layer-type="bar" data-layer-id="${layer.id}" data-field="color1" value="${esc(layer.color1)}"></div>
+        <div class="c"><label>Color 2</label><input type="color" data-layer-type="bar" data-layer-id="${layer.id}" data-field="color2" value="${esc(layer.color2)}"></div>
+        <div class="c"><label>Color 3</label><input type="color" data-layer-type="bar" data-layer-id="${layer.id}" data-field="color3" value="${esc(layer.color3)}"></div>
+      </div>
+      ${segmentColorsHtml("bar", layer)}
+    </div>`;
+  }
+
+  function renderCircleLayerCard(layer, index){
+    const rows = chunk(CIRCLE_FIELDS,2).map(pair=>
+      `<div class="row">${pair.map(f=>rangeHtml("circle",layer.id,f,layer[f.key])).join("")}</div>`
+    ).join("");
+    return `<div class="layer-card ${layer.enabled?"":"off"}" data-layer-type="circle" data-layer-id="${layer.id}">
+      <div class="layer-head">
+        <label class="checkline"><input type="checkbox" data-layer-type="circle" data-layer-id="${layer.id}" data-field="enabled" ${layer.enabled?"checked":""}> Concentric Circles ${index+1}</label>
+        <div class="layer-actions">
+          <button type="button" data-action="randomize-layer" data-layer-type="circle" data-layer-id="${layer.id}" title="Randomize this layer">🎲</button>
+          <button type="button" data-action="randomize-layer-colors" data-layer-type="circle" data-layer-id="${layer.id}" title="Randomize colors only">🎨</button>
+          <button type="button" data-action="duplicate-layer" data-layer-type="circle" data-layer-id="${layer.id}" title="Duplicate this layer">⧉</button>
+          <button type="button" data-action="reshuffle-layer" data-layer-type="circle" data-layer-id="${layer.id}" title="Disrupt / reshuffle">🌀</button>
+          <button type="button" class="danger" data-action="remove-layer" data-layer-type="circle" data-layer-id="${layer.id}" title="Remove layer">✕</button>
+        </div>
+      </div>
+      ${rows}
+      <div class="ctrl">
+        <label>Color Mode</label>
+        <select data-layer-type="circle" data-layer-id="${layer.id}" data-field="colorMode">
+          <option value="solid" ${layer.colorMode==="solid"?"selected":""}>Solid</option>
+          <option value="sweep" ${layer.colorMode==="sweep"?"selected":""}>Sweep (outward gradient)</option>
+          <option value="random" ${layer.colorMode==="random"?"selected":""}>Random Mix</option>
+          <option value="manual" ${layer.colorMode==="manual"?"selected":""}>Per Ring (custom colors)</option>
+        </select>
+      </div>
+      <div class="colors">
+        <div class="c"><label>Color 1</label><input type="color" data-layer-type="circle" data-layer-id="${layer.id}" data-field="color1" value="${esc(layer.color1)}"></div>
+        <div class="c"><label>Color 2</label><input type="color" data-layer-type="circle" data-layer-id="${layer.id}" data-field="color2" value="${esc(layer.color2)}"></div>
+        <div class="c"><label>Color 3</label><input type="color" data-layer-type="circle" data-layer-id="${layer.id}" data-field="color3" value="${esc(layer.color3)}"></div>
+      </div>
+      ${segmentColorsHtml("circle", layer)}
+    </div>`;
+  }
+
+  function renderLineLayers(){
+    const el = document.getElementById("line-layers");
+    el.innerHTML = state.lineLayers.length
+      ? state.lineLayers.map((l,i)=>renderLineLayerCard(l,i)).join("")
+      : `<div class="layers-empty">No line field layers yet.</div>`;
+  }
+  function renderBarLayers(){
+    const el = document.getElementById("bar-layers");
+    el.innerHTML = state.barLayers.length
+      ? state.barLayers.map((l,i)=>renderBarLayerCard(l,i)).join("")
+      : `<div class="layers-empty">No radial bar layers yet.</div>`;
+  }
+  function renderCircleLayers(){
+    const el = document.getElementById("circle-layers");
+    el.innerHTML = state.circleLayers.length
+      ? state.circleLayers.map((l,i)=>renderCircleLayerCard(l,i)).join("")
+      : `<div class="layers-empty">No concentric circle layers yet.</div>`;
+  }
+  function rerenderLayers(type){
+    if(type==="line") renderLineLayers();
+    else if(type==="bar") renderBarLayers();
+    else renderCircleLayers();
+  }
+  function getLayersArray(type){
+    if(type==="line") return state.lineLayers;
+    if(type==="bar") return state.barLayers;
+    return state.circleLayers;
+  }
+  function setLayersArray(type, arr){
+    if(type==="line") state.lineLayers = arr;
+    else if(type==="bar") state.barLayers = arr;
+    else state.circleLayers = arr;
+  }
+  function findLayer(type,id){
+    return getLayersArray(type).find(l=>l.id===id);
+  }
+
+  // ---------- event delegation for layer cards ----------
+  const panelEl = document.getElementById("panel");
+
+  function onControlChange(e){
+    const el = e.target;
+    if(!el.dataset || !el.dataset.field || !el.dataset.layerId) return;
+    const layer = findLayer(el.dataset.layerType, el.dataset.layerId);
+    if(!layer) return;
+    let val;
+    if(el.type==="checkbox") val = el.checked;
+    else if(el.type==="range") val = parseFloat(el.value);
+    else val = el.value;
+
+    if(el.dataset.field==="segmentColor"){
+      const idx = parseInt(el.dataset.index,10);
+      if(!layer.segmentColors) layer.segmentColors = [];
+      if(layer.segmentColors[idx]!==undefined){
+        layer.segmentColors[idx] = val;
+        render();
+      }
+      return;
+    }
+    layer[el.dataset.field] = val;
+
+    const ctrlWrap = el.closest(".ctrl");
+    if(ctrlWrap){ const v = ctrlWrap.querySelector(".v"); if(v) v.textContent = el.value; }
+    if(el.dataset.field==="enabled"){
+      const card = el.closest(".layer-card");
+      if(card) card.classList.toggle("off", !val);
+    }
+    render();
+  }
+  panelEl.addEventListener("input", onControlChange);
+  panelEl.addEventListener("change", onControlChange);
+
+  function onActionClick(e){
+    const btn = e.target.closest("[data-action]");
+    if(!btn) return;
+    const action = btn.dataset.action;
+    const type = btn.dataset.layerType;
+    const id = btn.dataset.layerId;
+    if(action==="randomize-layer") randomizeLayer(type,id);
+    else if(action==="randomize-layer-colors") randomizeLayerColors(type,id);
+    else if(action==="duplicate-layer") duplicateLayer(type,id);
+    else if(action==="reshuffle-layer") reshuffleLayer(type,id);
+    else if(action==="remove-layer") removeLayer(type,id);
+    else if(action==="add-segment-color") addSegmentColor(type,id);
+    else if(action==="remove-segment-color") removeSegmentColor(type,id, parseInt(btn.dataset.index,10));
+  }
+  panelEl.addEventListener("click", onActionClick);
+
+  // ---------- layer management ----------
+  function addLineLayer(){
+    state.lineLayers.push(makeLineLayer());
+    renderLineLayers(); render();
+  }
+  function addBarLayer(){
+    state.barLayers.push(makeBarLayer());
+    renderBarLayers(); render();
+  }
+  function addCircleLayer(){
+    state.circleLayers.push(makeCircleLayer());
+    renderCircleLayers(); render();
+  }
+  function removeLayer(type,id){
+    setLayersArray(type, getLayersArray(type).filter(l=>l.id!==id));
+    rerenderLayers(type);
+    render();
+  }
+  function duplicateLayer(type,id){
+    const arr = getLayersArray(type);
+    const idx = arr.findIndex(l=>l.id===id);
+    if(idx===-1) return;
+    const clone = JSON.parse(JSON.stringify(arr[idx]));
+    clone.id = uid();
+    clone.seed = ri(0,1e9);
+    // nudge the copy so it's visibly offset from the original instead of stacking exactly on top
+    clone.posX = (clone.posX||0) + 60;
+    clone.posY = (clone.posY||0) + 60;
+    arr.splice(idx+1, 0, clone);
+    rerenderLayers(type);
+    render();
+  }
+  function reshuffleLayer(type,id){
+    const layer = findLayer(type,id);
+    if(!layer) return;
+    layer.seed = ri(0,1e9);
+    render();
+  }
+  function addSegmentColor(type,id){
+    const layer = findLayer(type,id);
+    if(!layer) return;
+    if(!layer.segmentColors) layer.segmentColors = [];
+    layer.segmentColors.push(pick(PALETTE));
+    rerenderLayers(type);
+    render();
+  }
+  function removeSegmentColor(type,id,idx){
+    const layer = findLayer(type,id);
+    if(!layer || !layer.segmentColors || layer.segmentColors.length<=1) return;
+    layer.segmentColors.splice(idx,1);
+    rerenderLayers(type);
+    render();
+  }
+
+  // ---------- randomization helpers ----------
+  const PALETTE = ["#0c2f22","#04140f","#1fae98","#f4e04d","#e2622c","#151515","#f3f1ea",
+    "#26282c","#2b2d42","#8d99ae","#ef233c","#ffd60a","#003049","#606c38","#bc6c25",
+    "#fefae0","#780000","#3ddc97","#7b2cbf","#1d3557","#ffffff","#0a0a0a"];
+  function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+  function ri(min,max){ return Math.floor(min+Math.random()*(max-min)); }
+  function rf(min,max,dec){ return +(min+Math.random()*(max-min)).toFixed(dec===undefined?1:dec); }
+
+  function randomizeLineFields(layer){
+    Object.assign(layer,{
+      count: ri(20,220), thickness: rf(0.5,7,1), length: ri(30,95), start: ri(0,40),
+      posX: ri(-200,200), posY: ri(-200,200),
+      disruption: ri(0,80), angleJitter: ri(0,70),
+      segments: ri(1,5), segmentGap: ri(0,60),
+      rotation: ri(0,360), hueShift: ri(0,360), opacity: ri(60,100),
+      colorMode: pick(["solid","sweep","random","manual"]),
+      color1: pick(PALETTE), color2: pick(PALETTE), color3: pick(PALETTE),
+      segmentColors: Array.from({length: ri(2,5)}, ()=>pick(PALETTE)),
+      cap: pick(["butt","round"]), seed: ri(0,1e9)
+    });
+  }
+  function randomizeBarFields(layer){
+    Object.assign(layer,{
+      rings: ri(4,32), perRing: ri(8,110), thickness: ri(4,44), ringGap: ri(0,20),
+      gap: ri(10,75), start: ri(0,30), twist: ri(-20,20),
+      posX: ri(-200,200), posY: ri(-200,200),
+      disruption: ri(0,60), intensity: ri(40,100),
+      rotation: ri(0,360), hueShift: ri(0,360), opacity: ri(60,100),
+      colorMode: pick(["solid","sweep","random","manual"]),
+      color1: pick(PALETTE), color2: pick(PALETTE), color3: pick(PALETTE),
+      segmentColors: Array.from({length: ri(2,6)}, ()=>pick(PALETTE)),
+      seed: ri(0,1e9)
+    });
+  }
+  function randomizeCircleFields(layer){
+    Object.assign(layer,{
+      count: ri(3,40), spacing: ri(6,80), thickness: rf(0.5,12,1), start: ri(0,40),
+      posX: ri(-200,200), posY: ri(-200,200), disruption: ri(0,50),
+      hueShift: ri(0,360), opacity: ri(60,100),
+      colorMode: pick(["solid","sweep","random","manual"]),
+      color1: pick(PALETTE), color2: pick(PALETTE), color3: pick(PALETTE),
+      segmentColors: Array.from({length: ri(2,6)}, ()=>pick(PALETTE)),
+      seed: ri(0,1e9)
+    });
+  }
+  const RANDOMIZE_FIELDS_FN = { line: randomizeLineFields, bar: randomizeBarFields, circle: randomizeCircleFields };
+  function randomizeLayer(type,id){
+    const layer = findLayer(type,id);
+    if(!layer) return;
+    RANDOMIZE_FIELDS_FN[type](layer);
+    rerenderLayers(type);
+    render();
+  }
+
+  // colors-only randomization (leaves counts/thickness/gaps/etc untouched)
+  function randomizeLineColorsOnly(layer){
+    Object.assign(layer,{
+      colorMode: pick(["solid","sweep","random","manual"]),
+      color1: pick(PALETTE), color2: pick(PALETTE), color3: pick(PALETTE),
+      segmentColors: Array.from({length: ri(2,5)}, ()=>pick(PALETTE)),
+      hueShift: ri(0,360)
+    });
+  }
+  function randomizeBarColorsOnly(layer){
+    Object.assign(layer,{
+      colorMode: pick(["solid","sweep","random","manual"]),
+      color1: pick(PALETTE), color2: pick(PALETTE), color3: pick(PALETTE),
+      segmentColors: Array.from({length: ri(2,6)}, ()=>pick(PALETTE)),
+      hueShift: ri(0,360)
+    });
+  }
+  function randomizeCircleColorsOnly(layer){
+    Object.assign(layer,{
+      colorMode: pick(["solid","sweep","random","manual"]),
+      color1: pick(PALETTE), color2: pick(PALETTE), color3: pick(PALETTE),
+      segmentColors: Array.from({length: ri(2,6)}, ()=>pick(PALETTE)),
+      hueShift: ri(0,360)
+    });
+  }
+  const RANDOMIZE_COLORS_FN = { line: randomizeLineColorsOnly, bar: randomizeBarColorsOnly, circle: randomizeCircleColorsOnly };
+  function randomizeLayerColors(type,id){
+    const layer = findLayer(type,id);
+    if(!layer) return;
+    RANDOMIZE_COLORS_FN[type](layer);
+    rerenderLayers(type);
+    render();
+  }
+  function randomizeAllColors(){
+    state.bg.color1 = pick(PALETTE);
+    state.bg.color2 = pick(PALETTE);
+    state.lineLayers.forEach(randomizeLineColorsOnly);
+    state.barLayers.forEach(randomizeBarColorsOnly);
+    state.circleLayers.forEach(randomizeCircleColorsOnly);
+    syncGlobalUI(); renderLineLayers(); renderBarLayers(); renderCircleLayers(); render();
+  }
+
+  function randomizeAllOfType(type){
+    const arr = getLayersArray(type);
+    if(!arr.length){
+      // nothing to randomize yet - create one so the button is never a dead end
+      if(type==="line") addLineLayer();
+      else if(type==="bar") addBarLayer();
+      else addCircleLayer();
+      return;
+    }
+    arr.forEach(l=>RANDOMIZE_FIELDS_FN[type](l));
+    rerenderLayers(type);
+    render();
+  }
+
+  // ---------- global controls (bg / position) ----------
+  const GLOBAL_MAP = [
+    ["bg-mode", ()=>state.bg.mode, v=>state.bg.mode=v],
+    ["bg-color1", ()=>state.bg.color1, v=>state.bg.color1=v],
+    ["bg-color2", ()=>state.bg.color2, v=>state.bg.color2=v],
+    ["bg-angle", ()=>state.bg.angle, v=>state.bg.angle=+v],
+    ["pos-x", ()=>state.offsetX, v=>state.offsetX=+v],
+    ["pos-y", ()=>state.offsetY, v=>state.offsetY=+v]
+  ];
+  function wireGlobals(){
+    GLOBAL_MAP.forEach(([id,,setter])=>{
+      const el = document.getElementById(id);
+      if(!el) return;
+      const valEl = document.getElementById(id+"-val");
+      const handler = ()=>{
+        setter(el.value);
+        if(valEl) valEl.textContent = el.value;
+        render();
+      };
+      el.addEventListener("input", handler);
+      el.addEventListener("change", handler);
+    });
+  }
+  function syncGlobalUI(){
+    GLOBAL_MAP.forEach(([id,getter])=>{
+      const el = document.getElementById(id);
+      if(!el) return;
+      el.value = getter();
+      const valEl = document.getElementById(id+"-val");
+      if(valEl) valEl.textContent = el.value;
+    });
+  }
+
+  // ---------- top-level actions ----------
+  function resetPosition(){
+    state.offsetX = 0; state.offsetY = 0;
+    state.lineLayers.forEach(l=>{ l.posX = 0; l.posY = 0; });
+    state.barLayers.forEach(l=>{ l.posX = 0; l.posY = 0; });
+    state.circleLayers.forEach(l=>{ l.posX = 0; l.posY = 0; });
+    syncGlobalUI(); renderLineLayers(); renderBarLayers(); renderCircleLayers(); render();
+  }
+  function resetAll(){
+    const fresh = JSON.parse(JSON.stringify(DEFAULTS));
+    state.offsetX = fresh.offsetX; state.offsetY = fresh.offsetY;
+    state.bg = fresh.bg;
+    state.lineLayers = fresh.lineLayers;
+    state.barLayers = fresh.barLayers;
+    state.circleLayers = fresh.circleLayers;
+    syncGlobalUI(); renderLineLayers(); renderBarLayers(); renderCircleLayers(); render();
+  }
+  function randomizeAll(){
+    state.bg.mode = pick(["solid","linear","radial"]);
+    state.bg.color1 = pick(PALETTE); state.bg.color2 = pick(PALETTE);
+    state.bg.angle = ri(0,360);
+    state.offsetX = ri(-120,120); state.offsetY = ri(-120,120);
+
+    if(!state.lineLayers.length && !state.barLayers.length && !state.circleLayers.length){
+      state.lineLayers.push(makeLineLayer());
+    }
+
+    state.lineLayers.forEach(l=>{ randomizeLineFields(l); l.enabled = Math.random() < 0.88; });
+    state.barLayers.forEach(l=>{ randomizeBarFields(l); l.enabled = Math.random() < 0.88; });
+    state.circleLayers.forEach(l=>{ randomizeCircleFields(l); l.enabled = Math.random() < 0.75; });
+
+    // guarantee at least something visible
+    const anyEnabled = state.lineLayers.some(l=>l.enabled) || state.barLayers.some(l=>l.enabled) || state.circleLayers.some(l=>l.enabled);
+    if(!anyEnabled){
+      if(state.lineLayers.length) state.lineLayers[0].enabled = true;
+      else if(state.barLayers.length) state.barLayers[0].enabled = true;
+      else if(state.circleLayers.length) state.circleLayers[0].enabled = true;
+    }
+
+    syncGlobalUI(); renderLineLayers(); renderBarLayers(); renderCircleLayers(); render();
+  }
+
+  function applyPreset(name){
+    if(name==="sunburst"){
+      state.bg = { mode:"solid", color1:"#0c2f22", color2:"#04140f", angle:45 };
+      state.lineLayers = [ makeLineLayer({
+        count:72, thickness:2.5, length:78, start:10, disruption:25, angleJitter:8,
+        segments:3, segmentGap:18, colorMode:"random",
+        color1:"#1fae98", color2:"#f4e04d", color3:"#e2622c"
+      }) ];
+      state.barLayers = [];
+      state.circleLayers = [];
+      state.offsetX = 0; state.offsetY = 0;
+    } else if(name==="dashes"){
+      state.bg = { mode:"solid", color1:"#f3f1ea", color2:"#ffffff", angle:0 };
+      state.barLayers = [ makeBarLayer({
+        rings:16, perRing:28, thickness:12, ringGap:5, gap:38, start:4,
+        disruption:20, intensity:65, twist:3, colorMode:"solid",
+        color1:"#26282c", color2:"#26282c", color3:"#26282c", opacity:92
+      }) ];
+      state.lineLayers = [];
+      state.circleLayers = [];
+      state.offsetX = 0; state.offsetY = 0;
+    }
+    syncGlobalUI(); renderLineLayers(); renderBarLayers(); renderCircleLayers(); render();
+  }
+
+  // ---------- export ----------
+  function downloadBlob(blob,name){
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 2000);
+  }
+  function exportPNG(){
+    const scale = parseInt(document.getElementById("export-scale").value,10) || 1;
+    const W = 1920*scale, H = 1080*scale;
+    const off = document.createElement("canvas");
+    off.width = W; off.height = H;
+    const ctx = off.getContext("2d");
+    ctx.save();
+    ctx.scale(scale,scale);
+    renderCanvas(ctx,1920,1080);
+    ctx.restore();
+    off.toBlob(blob=>{ downloadBlob(blob, "pattern-"+Date.now()+".png"); }, "image/png");
+  }
+  function exportSVG(){
+    const svg = buildSVG(1920,1080);
+    const blob = new Blob([svg], {type:"image/svg+xml"});
+    downloadBlob(blob, "pattern-"+Date.now()+".svg");
+  }
+
+  // ---------- init ----------
+  wireGlobals();
+  document.getElementById("btn-recenter").addEventListener("click", resetPosition);
+  document.getElementById("btn-reset-position").addEventListener("click", resetPosition);
+  document.getElementById("btn-randomize-colors").addEventListener("click", randomizeAllColors);
+  document.getElementById("btn-randomize").addEventListener("click", randomizeAll);
+  document.getElementById("btn-reset").addEventListener("click", resetAll);
+  document.getElementById("btn-preset-sunburst").addEventListener("click", ()=>applyPreset("sunburst"));
+  document.getElementById("btn-preset-dashes").addEventListener("click", ()=>applyPreset("dashes"));
+  document.getElementById("btn-add-line").addEventListener("click", addLineLayer);
+  document.getElementById("btn-add-bar").addEventListener("click", addBarLayer);
+  document.getElementById("btn-add-circle").addEventListener("click", addCircleLayer);
+  document.getElementById("btn-randomize-lines").addEventListener("click", ()=>randomizeAllOfType("line"));
+  document.getElementById("btn-randomize-bars").addEventListener("click", ()=>randomizeAllOfType("bar"));
+  document.getElementById("btn-randomize-circles").addEventListener("click", ()=>randomizeAllOfType("circle"));
+  document.getElementById("btn-export-png").addEventListener("click", exportPNG);
+  document.getElementById("btn-export-svg").addEventListener("click", exportSVG);
+
+  syncGlobalUI();
+  renderLineLayers();
+  renderBarLayers();
+  renderCircleLayers();
+  render();
+})();
+</script>
+</body>
+</html>
